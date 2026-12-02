@@ -43,6 +43,8 @@
   .btn.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-size:14px;padding:11px 16px;width:100%;margin-top:0}
   .btn.primary:disabled{opacity:.5;cursor:default}
   .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:11px 0}
+  /* .row 自带 display:flex，会盖掉 [hidden] 的 UA 样式，必须显式声明 */
+  .row[hidden]{display:none!important}
   .row>label{color:var(--sub);font-size:13px;flex:none}
   .row .val{color:var(--txt);min-width:0;text-align:right;display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;flex:none}
   .row .val i{font-style:normal;font-size:12px;color:var(--sub)}
@@ -56,9 +58,12 @@
   .chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
   .chip{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;cursor:pointer;background:#fff;color:var(--sub)}
   .chip.on{background:var(--accbg);border-color:var(--acc);color:var(--acc)}
+  .chip.disabled{opacity:.4;pointer-events:none}
   .chip-prefix{font-size:12px;color:var(--sub);flex:none;white-space:nowrap}
   .row.off>label{opacity:.55}
   .row.off input[type=range],.row.off .val{display:none}
+  .row.off input[type=checkbox]{opacity:.45;pointer-events:none}
+  .row.hide{display:none}
   .off-note{display:none;font-size:12px;color:var(--sub)}
   .row.off .off-note{display:block}
   .tip{font-size:12px;color:var(--sub);background:var(--accbg);border-radius:8px;margin-top:12px;line-height:1.7;flex:none}
@@ -69,6 +74,15 @@
   .tip-body{padding:0 10px 10px}
   .stat{font-size:12px;color:var(--sub);margin-top:8px;text-align:center}
   .set-scroll{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+  /* 兼容打印开关：带去底色，放在生成按钮正上方，扫一眼就能看见 */
+  .raster-box{display:flex;gap:8px;align-items:flex-start;background:var(--accbg);border:1px solid #bcd8f0;border-radius:8px;padding:8px 10px;margin:0 0 8px;cursor:pointer;font-size:13px;line-height:1.5}
+  .raster-box input{margin:3px 0 0;flex:none}
+  .raster-box b{font-weight:600;display:block}
+  .raster-box i{display:block;font-style:normal;font-size:12px;color:var(--sub);line-height:1.6;margin-top:2px}
+  .raster-warn{display:block;font-style:normal;font-size:12px;color:var(--warn);background:#fff8e8;border:1px solid #f0e0be;border-radius:6px;padding:5px 8px;margin:0 0 8px;line-height:1.6}
+  .raster-warn[hidden]{display:none}
+  .pct-note{font-size:12px;color:var(--sub);line-height:1.6;margin:-4px 0 10px;padding:0 2px}
+  .pct-note[hidden]{display:none}
   .gen-footer{flex:none;margin-top:6px;padding-top:10px;border-top:1px solid var(--line)}
   .foot{flex:none;text-align:center;font-size:12px;color:var(--sub);padding:8px 0 4px;line-height:1.6}
   .foot a{color:var(--sub);text-decoration:none;border-bottom:1px dotted var(--line)}
@@ -97,7 +111,10 @@
   .preview-body{background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:120px;display:flex;align-items:stretch;justify-content:center;padding:8px;position:relative;overflow:hidden;flex:1 1 auto}
   .preview-body .empty{color:var(--sub);font-size:13px;text-align:center;line-height:1.8;padding:20px 0;width:100%;margin:auto}
   .pv-pages{width:100%;flex:1 1 auto;min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:2px;scrollbar-gutter:stable;overscroll-behavior:contain}
-  .pv-page{flex:none;margin-inline:auto;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.14);line-height:0;border-radius:1px;cursor:zoom-in}
+  /* 手型光标：按住拖动平移；缩放交给工具栏按钮/百分比 */
+  .pv-page{flex:none;margin-inline:auto;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.14);line-height:0;border-radius:1px;cursor:grab}
+  .pv-pages.panning{cursor:grabbing;user-select:none}
+  .pv-pages.panning .pv-page{cursor:grabbing}
   .pv-page canvas{display:block}
   .pv-no{font-size:11px;color:var(--sub);text-align:center;padding:4px 0 0;line-height:1.4}
   .pg{font-size:12px;color:var(--sub);font-weight:400}
@@ -139,7 +156,7 @@
 <body>
 <div class="wrap">
   <header class="head">
-    <h1>发票打印排版处理工具-仙儿 <span class="ver">v1.8.1</span></h1>
+    <h1>发票打印排版处理工具-仙儿 <span class="ver">v1.9.0</span></h1>
     <div class="desc">把多张电子发票（PDF / 图片）合排到一张纸上，生成排好版的 PDF 拿去打印。<b>全程在本机浏览器处理，文件不会上传到任何服务器</b>。</div>
   </header>
   <div class="print-only">请先点「③ 生成排版 PDF 并下载」，再用 PDF 阅读器打印那个文件；直接打印本网页只会得到界面。</div>
@@ -163,6 +180,7 @@
           <div class="chips" id="mode">
             <span class="chip on" data-v="fit">标准留白</span>
             <span class="chip" data-v="edge">贴边无白边</span>
+            <span class="chip" data-v="scale">按比例</span>
           </div>
         </div>
         <div class="row"><label>常用排布</label>
@@ -181,6 +199,8 @@
             <select id="rows"><option>1</option><option>2</option><option selected>3</option><option>4</option></select>
           </span>
         </div>
+        <div class="row" id="rowPct" hidden><label>缩放比例</label><input type="range" id="pct" min="20" max="200" value="100"><span class="val"><input class="num" id="pctNum" type="number" min="20" max="200" step="1" value="100" inputmode="decimal" title="可直接输入百分比（20–200），100% 即发票原始大小" aria-label="发票缩放百分比"><i>%</i></span></div>
+        <div class="pct-note" id="pctNote" hidden>100% = 发票原始大小。电子发票 PDF 多为整张 A4 页面，所以 100% 通常一页只放一张；想省纸用 40–60%。每页放几张由纸张和比例自动决定。</div>
         <div class="row"><label>纸张</label>
           <select id="paper">
             <option value="A4P" selected>A4 竖版</option>
@@ -191,13 +211,21 @@
         <div class="row" id="rowMargin"><label>页边距</label><input type="range" id="margin" min="0" max="30" value="10"><span class="val"><input class="num" id="marginNum" type="number" min="0" max="30" step="1" value="10" inputmode="decimal" title="可直接输入毫米数（0–30）" aria-label="页边距毫米"><i>mm</i></span><span class="off-note" title="贴边无白边模式下发票紧贴纸边，页边距不参与排版；切回「标准留白」即可调整">贴边模式不适用</span></div>
         <div class="row" id="rowGap"><label>发票间距</label><input type="range" id="gap" min="0" max="20" value="6"><span class="val"><input class="num" id="gapNum" type="number" min="0" max="20" step="1" value="6" inputmode="decimal" title="可直接输入毫米数（0–20）" aria-label="发票间距毫米"><i>mm</i></span><span class="off-note" title="贴边无白边模式下发票互相紧贴，间距不参与排版；切回「标准留白」即可调整">贴边模式不适用</span></div>
         <div class="row"><label>裁剪虚线</label><input type="checkbox" id="border" checked></div>
-        <div class="row"><label>自动旋转占满格子</label><input type="checkbox" id="autorot" checked></div>
+        <div class="row" id="rowAutorot"><label>自动旋转占满格子</label><input type="checkbox" id="autorot" checked><span class="off-note">按比例模式下保持原始朝向</span></div>
         <details class="tip">
           <summary>打印与排版说明</summary>
-          <div class="tip-body">打印时选「实际大小 / 100%」，不要选「适应页面」，尺寸才准。文字小的发票（增值税发票）把张数调少些，火车票 6 张或 9 张都看得清。OFD 无法直接处理，去 12306 重新下载 PDF 版即可。<br>预览为看清整张纸的排布，整页显示时约 0.9 倍，发票正文只有几个像素——<b>点一下预览就能放大核对</b>，打印出来的 PDF 始终是原始清晰度。<br><b>贴边模式</b>：发票紧贴纸边、互相紧贴，每排独立算高度铺满纸宽，只在相邻发票的交界处留裁剪线，裁的时候不用剪白边。请把大小相近的发票排在同一排；若发票 PDF 页面本身自带白边，贴边也无法去掉。</div>
+          <div class="tip-body">打印时选「实际大小 / 100%」，不要选「适应页面」，尺寸才准。文字小的发票（增值税发票）把张数调少些，火车票 6 张或 9 张都看得清。OFD 无法直接处理，去 12306 重新下载 PDF 版即可。<br>预览为看清整张纸的排布，整页显示时约 0.9 倍，发票正文只有几个像素——<b>用「适宽」或调大百分比就能放大核对</b>，鼠标按住预览可以拖动平移；打印出来的 PDF 始终是原始清晰度。<br><b>拿去打印店打之前，勾上「兼容打印」最稳</b>：有些发票 PDF 的字体没有嵌进文件，靠电脑里装的字体顶替，换一台机器就会丢字/变方框，勾上后发票变成图片，任何电脑都能正常打印。<br><b>贴边模式</b>：发票紧贴纸边、互相紧贴，每排独立算高度铺满纸宽，只在相邻发票的交界处留裁剪线，裁的时候不用剪白边。请把大小相近的发票排在同一排；若发票 PDF 页面本身自带白边，贴边也无法去掉。<br><b>按比例模式</b>：直接指定发票缩放百分比，程序按纸张和比例自动算每页放几张，行列数不参与。</div>
         </details>
       </div>
       <div class="gen-footer">
+        <label class="raster-box" for="raster">
+          <input type="checkbox" id="raster">
+          <span>
+            <b>兼容打印：发票转成图片嵌入</b>
+            <i>勾上后生成的 PDF 里不含字体，任何电脑、任何打印机都不会丢字/变方框；发票按 300dpi 图片嵌入，文字不可选中，文件会变大。拿去打印店打之前勾上最稳。</i>
+          </span>
+        </label>
+        <em class="raster-warn" id="rasterWarn">未开启兼容打印：如果打出来字丢了、变成方框或空白，勾上上面这个开关重新生成一次。</em>
         <button class="btn primary" id="gen">③ 生成排版 PDF 并下载</button>
         <div class="stat" id="stat"></div>
       </div>
@@ -327,6 +355,7 @@ const items = [];
 let uid = 0;
 let mode = 'fit';
 let lastPageCount = 0;
+let lastOverflow = 0;   // 按比例模式下因超出纸面被缩小的张数
 
 function toast(msg, ok = true) {
   const t = $('toast');
@@ -496,17 +525,28 @@ async function addFiles(fileList) {
 /* ---------------- 列表 ---------------- */
 function updateStat() {
   const el = $('stat');
-  if (!items.length) { el.textContent = ''; return; }
+  if (!items.length) { el.textContent = ''; lastOverflow = 0; return; }
   const cols = +$('cols').value, rows = +$('rows').value;
   let pages = 0, unknown = false;
   for (const it of items) { if (it.pageCount) pages += it.pageCount; else unknown = true; }
   const pv = lastPageCount ? ' · 将生成 ' + lastPageCount + ' 页' : '';
+  const over = (mode === 'scale' && lastOverflow) ? ' · 有 ' + lastOverflow + ' 张超出纸面已缩小' : '';
   const head = '已选 ' + items.length + ' 个文件 · 共 ' + (unknown ? '?' : pages) + ' 页 · ';
   if (mode === 'edge') {
     el.textContent = head + '贴边：每排最多 ' + cols + ' 张' + pv;
+  } else if (mode === 'scale') {
+    el.textContent = head + '按 ' + (+$('pct').value) + '% 缩放，每页张数自动' + pv + over;
   } else {
     el.textContent = head + cols + '×' + rows + ' 排布' + pv;
   }
+}
+
+/* 移除文件时要把缓存一起放掉：pdf.js 文档和光栅图都占内存 */
+function disposeItem(it) {
+  if (it.thumb && it.thumb.startsWith('blob:')) URL.revokeObjectURL(it.thumb);
+  if (it._pjs && it._pjs.destroy) { try { it._pjs.destroy(); } catch (e) { /* 已销毁 */ } }
+  it._pjs = null;
+  it._rast = null;
 }
 
 function renderList() {
@@ -542,7 +582,7 @@ function renderList() {
     ops.appendChild(mk('↑', () => { if (i > 0) { [items[i - 1], items[i]] = [items[i], items[i - 1]]; renderList(); } }, '上移'));
     ops.appendChild(mk('↓', () => { if (i < items.length - 1) { [items[i + 1], items[i]] = [items[i], items[i + 1]]; renderList(); } }, '下移'));
     ops.appendChild(mk('×', () => {
-      if (it.thumb && it.thumb.startsWith('blob:')) URL.revokeObjectURL(it.thumb);
+      disposeItem(it);
       items.splice(i, 1); renderList();
     }, '移除'));
     div.appendChild(img); div.appendChild(meta); div.appendChild(ops);
@@ -568,6 +608,7 @@ function renderList() {
   });
   list.scrollTop = keepScroll;
   lastPageCount = 0;
+  lastOverflow = 0;
   updateStat();
   schedulePreview();
 }
@@ -610,14 +651,20 @@ document.addEventListener('drop', e => e.preventDefault());
 
 $('sortName').onclick = () => { items.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN')); renderList(); };
 $('clearAll').onclick = () => {
-  items.forEach(it => { if (it.thumb && it.thumb.startsWith('blob:')) URL.revokeObjectURL(it.thumb); });
+  items.forEach(disposeItem);
   items.length = 0;
   lastPageCount = 0;
+  lastOverflow = 0;
   renderList();
 };
 
 /* ---------------- 设置面板联动 ---------------- */
 function syncPreset() {
+  if (mode === 'scale') {
+    // 按比例模式每页几张由纸张和比例算，预设排布无意义
+    document.querySelectorAll('#preset .chip').forEach(ch => ch.classList.remove('on'));
+    return;
+  }
   const cols = +$('cols').value, rows = +$('rows').value;
   let hit = false;
   document.querySelectorAll('#preset .chip').forEach(ch => {
@@ -629,13 +676,20 @@ function syncPreset() {
 
 function syncMode() {
   const edge = mode === 'edge';
+  const sc = mode === 'scale';
   $('rowMargin').classList.toggle('off', edge);
   $('rowGap').classList.toggle('off', edge);
-  $('rows').disabled = edge;
+  $('rows').disabled = edge || sc;
+  $('cols').disabled = edge || sc;
   $('gridLabel').textContent = edge ? '每排张数' : '列数 × 行数';
+  $('rowGrid').classList.toggle('hide', sc);
+  $('rowPct').hidden = !sc;
+  $('pctNote').hidden = !sc;
+  $('rowAutorot').classList.toggle('off', sc);
   document.querySelectorAll('#mode .chip').forEach(x => x.classList.toggle('on', x.dataset.v === mode));
   document.querySelectorAll('#preset .chip').forEach(ch => {
-    ch.textContent = edge ? (ch.dataset.e + '张') : ch.dataset.fit;
+    ch.textContent = sc ? ch.dataset.fit : (edge ? (ch.dataset.e + '张') : ch.dataset.fit);
+    ch.classList.toggle('disabled', sc);
   });
   $('presetPrefix').hidden = !edge;
   syncPreset();
@@ -670,6 +724,7 @@ function bindNum(rangeEl, numEl, min, max) {
 }
 bindNum($('margin'), $('marginNum'), 0, 30);
 bindNum($('gap'), $('gapNum'), 0, 20);
+bindNum($('pct'), $('pctNum'), 20, 200);
 
 document.querySelectorAll('#mode .chip').forEach(ch => {
   ch.onclick = () => {
@@ -691,93 +746,242 @@ const PAPERS = {
 
 const DASH_COLOR = () => PDFLib.rgb(0.45, 0.45, 0.45);
 
+/* ---------------- 排版：分两趟 ----------------
+   第一趟 planLayout 只算「每页放哪张、画多大、画在哪」，第二趟 drawPlan 才落笔。
+   分开的原因：兼容打印要把发票光栅化，渲染分辨率得由最终纸面尺寸反推（300dpi），
+   所以必须先知道尺寸再渲染，不能边算边画。 */
+function planFit(all, o) {
+  const { pw, ph, m, g, cols, rows, border, autorot } = o;
+  const cw = Math.max(1, (pw - 2 * m - (cols - 1) * g) / cols);
+  const ch = Math.max(1, (ph - 2 * m - (rows - 1) * g) / rows);
+  const per = cols * rows;
+  const pages = [];
+  for (let i = 0; i < all.length; i += per) {
+    const pg = { items: [], dash: [], lines: [] };
+    for (let j = 0; j < per && i + j < all.length; j++) {
+      const p = all[i + j];
+      const col = j % cols, row = Math.floor(j / cols);
+      const cellX = m + col * (cw + g);
+      const cellY = ph - m - (row + 1) * ch - row * g;
+      const sFit = Math.min(cw / p.w, ch / p.h);
+      const sRot = Math.min(cw / p.h, ch / p.w);
+      const rot = !!(autorot && sRot > sFit);
+      const s = rot ? sRot : sFit;
+      // w/h 一律存「旋转后在纸面上占地的宽高」，旋转时两者互换
+      const fw = rot ? p.h * s : p.w * s;
+      const fh = rot ? p.w * s : p.h * s;
+      pg.items.push({ p, x: cellX + (cw - fw) / 2, y: cellY + (ch - fh) / 2, w: fw, h: fh, rot });
+      if (border) pg.dash.push({ x: cellX, y: cellY, w: cw, h: ch });
+    }
+    pages.push(pg);
+  }
+  return { pages, overflow: 0 };
+}
+
 /* 贴边：每排独立算高度铺满纸宽；末排不足按同排平均宽高比补齐，避免单张被拉满整页 */
-function addEdgePages(out, all, opts) {
-  const { pw, ph, perRow, wantBorder, autorot } = opts;
+function planEdge(all, o) {
+  const { pw, ph, cols, border, autorot } = o;
   const list = all.map(p => {
     const rot = !!(autorot && p.w < p.h);
-    return { ep: p.ep, img: p.img, rot, aspect: rot ? p.h / p.w : p.w / p.h };
+    return { p, rot, aspect: rot ? p.h / p.w : p.w / p.h };
   });
-  if (!list.length) return;
+  if (!list.length) return { pages: [], overflow: 0 };
 
   const rowHeight = arr => {
-    let sum = arr.reduce((s, p) => s + p.aspect, 0);
-    if (arr.length < perRow) sum += (perRow - arr.length) * (sum / arr.length);
+    let sum = arr.reduce((s, q) => s + q.aspect, 0);
+    if (arr.length < cols) sum += (cols - arr.length) * (sum / arr.length);
     return pw / sum;
   };
 
   const rows = [];
-  for (let i = 0; i < list.length; i += perRow) rows.push(list.slice(i, i + perRow));
+  for (let i = 0; i < list.length; i += cols) rows.push(list.slice(i, i + cols));
 
-  const pages = [];
+  const pageRows = [];
   let cur = [], used = 0;
   for (const r of rows) {
     const h = Math.min(rowHeight(r), ph);
-    if (used > 0 && used + h > ph + 0.5) { pages.push(cur); cur = []; used = 0; }
+    if (used > 0 && used + h > ph + 0.5) { pageRows.push(cur); cur = []; used = 0; }
     cur.push({ items: r, h });
     used += h;
   }
-  if (cur.length) pages.push(cur);
+  if (cur.length) pageRows.push(cur);
 
-  for (const pageRows of pages) {
-    const page = out.addPage([pw, ph]);
-    page.drawRectangle({ x: 0, y: 0, width: pw, height: ph, color: PDFLib.rgb(1, 1, 1) });
+  const pages = [];
+  for (const pr of pageRows) {
+    const pg = { items: [], dash: [], lines: [] };
     let yTop = ph;
-    for (let ri = 0; ri < pageRows.length; ri++) {
-      const row = pageRows[ri];
-      const h = row.h;
-      const yBottom = yTop - h;
+    for (let ri = 0; ri < pr.length; ri++) {
+      const h = pr[ri].h, yBottom = yTop - h;
       let x = 0;
       const cuts = [];
-      for (const p of row.items) {
-        const w = p.aspect * h;
-        if (p.ep) {
-          if (p.rot) page.drawPage(p.ep, { x: x + w, y: yBottom, width: h, height: w, rotate: PDFLib.degrees(90) });
-          else page.drawPage(p.ep, { x, y: yBottom, width: w, height: h });
-        } else {
-          if (p.rot) page.drawImage(p.img, { x: x + w, y: yBottom, width: h, height: w, rotate: PDFLib.degrees(90) });
-          else page.drawImage(p.img, { x, y: yBottom, width: w, height: h });
-        }
+      for (const q of pr[ri].items) {
+        const w = q.aspect * h;
+        pg.items.push({ p: q.p, x, y: yBottom, w, h, rot: q.rot });
         if (x > 0) cuts.push(x);
         x += w;
       }
-      if (wantBorder) {
-        for (const cx of cuts) {
-          page.drawLine({
-            start: { x: cx, y: yBottom }, end: { x: cx, y: yTop },
-            thickness: 0.6, color: DASH_COLOR(), dashArray: [4, 4], opacity: 0.8,
-          });
-        }
-        if (ri < pageRows.length - 1) {
-          page.drawLine({
-            start: { x: 0, y: yBottom }, end: { x: pw, y: yBottom },
-            thickness: 0.6, color: DASH_COLOR(), dashArray: [4, 4], opacity: 0.8,
-          });
-        }
+      if (border) {
+        for (const cx of cuts) pg.lines.push({ x1: cx, y1: yBottom, x2: cx, y2: yTop });
+        if (ri < pr.length - 1) pg.lines.push({ x1: 0, y1: yBottom, x2: pw, y2: yBottom });
       }
       yTop = yBottom;
+    }
+    pages.push(pg);
+  }
+  return { pages, overflow: 0 };
+}
+
+/* 按比例：每张票按 pct% 的原始尺寸摆，能放几张放几张；行列数不参与，按比例也不旋转 */
+function planScale(all, o) {
+  const { pw, ph, m, g, pct, border } = o;
+  const P = Math.max(0.2, Math.min(2, pct / 100));
+  const usableW = Math.max(1, pw - 2 * m);
+  const usableH = Math.max(1, ph - 2 * m);
+  const pages = [];
+  let pg = { items: [], dash: [], lines: [] };
+  let x = m, yTop = ph - m, rowH = 0, overflow = 0;
+  for (const p of all) {
+    let w = p.w * P, h = p.h * P;
+    // 单张比纸还大：按纸面缩（宁可小一点，也不能裁掉内容），并计入提示
+    if (w > usableW) { const k = usableW / w; w *= k; h *= k; overflow++; }
+    if (h > usableH) { const k = usableH / h; w *= k; h *= k; overflow++; }
+    if (x + w > m + usableW + 0.5) { x = m; yTop -= rowH + g; rowH = 0; }
+    if (yTop - h < m - 0.5) {
+      pages.push(pg);
+      pg = { items: [], dash: [], lines: [] };
+      x = m; yTop = ph - m; rowH = 0;
+    }
+    const y = yTop - h;
+    pg.items.push({ p, x, y, w, h, rot: false });
+    if (border) pg.dash.push({ x, y, w, h });
+    x += w + g;
+    rowH = Math.max(rowH, h);
+  }
+  if (pg.items.length || !pages.length) pages.push(pg);
+  return { pages, overflow };
+}
+
+function planLayout(all, o) {
+  if (o.mode === 'edge') return planEdge(all, o);
+  if (o.mode === 'scale') return planScale(all, o);
+  return planFit(all, o);
+}
+
+/* ---------------- 光栅化（兼容打印） ----------------
+   把源发票页按「纸面上 300dpi」渲染成 PNG。像素宽度按 100px 取整做缓存键：
+   只改页边距/间距时尺寸变化很小，仍能命中缓存，不必重新渲染。 */
+const RASTER_DPI = 300;
+
+async function pjsDoc(it) {
+  if (!it._pjs) {
+    const data = new Uint8Array(await it.file.arrayBuffer());
+    // 必须带上 CMap 资源，否则中文发票渲染出来只剩表格线和印章
+    it._pjs = await pdfjsLib.getDocument(Object.assign({ data }, PDF_ASSETS)).promise;
+  }
+  return it._pjs;
+}
+
+async function rasterOf(p, targetWpt) {
+  const pxW = Math.min(4000, Math.max(200, Math.ceil(targetWpt / 72 * RASTER_DPI / 100) * 100));
+  const key = p.pageIdx + ':' + pxW;
+  if (p.it._rast && p.it._rast.has(key)) return p.it._rast.get(key);
+  const doc = await pjsDoc(p.it);
+  const page = await doc.getPage(p.pageIdx);
+  const vp1 = page.getViewport({ scale: 1 });
+  const vp = page.getViewport({ scale: pxW / vp1.width });
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(vp.width));
+  c.height = Math.max(1, Math.round(vp.height));
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, c.width, c.height);   // 白底，避免透明区域在个别 RIP 上变黑
+  await page.render({ canvasContext: g, viewport: vp }).promise;
+  const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+  c.width = 0; c.height = 0;             // 立即释放画布内存
+  if (!blob) throw new Error('发票页面转图片失败');
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  if (!p.it._rast) p.it._rast = new Map();
+  if (p.it._rast.size > 4) p.it._rast.clear();
+  p.it._rast.set(key, bytes);
+  return bytes;
+}
+
+async function drawPlan(out, pages, o) {
+  for (const pg of pages) {
+    const page = out.addPage([o.pw, o.ph]);
+    page.drawRectangle({ x: 0, y: 0, width: o.pw, height: o.ph, color: PDFLib.rgb(1, 1, 1) });
+    for (const it of pg.items) {
+      let ep = it.p.ep, img = it.p.img;
+      if (!ep && !img) img = await out.embedPng(await rasterOf(it.p, it.w));
+      const opts = it.rot
+        ? { x: it.x + it.w, y: it.y, width: it.h, height: it.w, rotate: PDFLib.degrees(90) }
+        : { x: it.x, y: it.y, width: it.w, height: it.h };
+      if (ep) page.drawPage(ep, opts);
+      else page.drawImage(img, opts);
+    }
+    for (const l of pg.lines) {
+      page.drawLine({
+        start: { x: l.x1, y: l.y1 }, end: { x: l.x2, y: l.y2 },
+        thickness: 0.6, color: DASH_COLOR(), dashArray: [4, 4], opacity: 0.8,
+      });
+    }
+    for (const d of pg.dash) {
+      page.drawRectangle({
+        x: d.x, y: d.y, width: d.w, height: d.h,
+        borderColor: DASH_COLOR(), borderWidth: 0.6,
+        borderDashArray: [4, 4], borderOpacity: 0.8,
+      });
     }
   }
 }
 
-async function buildPdf() {
-  const out = await PDFLib.PDFDocument.create();
+function readOpts() {
+  const [pw, ph] = PAPERS[$('paper').value] || PAPERS.A4P;
+  const MM = 72 / 25.4;
+  return {
+    pw, ph,
+    m: +$('margin').value * MM,
+    g: +$('gap').value * MM,
+    // 兜底：cols 若为 0，列宽会算成 0 → 排版死循环
+    cols: Math.max(1, +$('cols').value),
+    rows: Math.max(1, +$('rows').value),
+    mode,
+    border: $('border').checked,
+    autorot: $('autorot').checked,
+    pct: Math.max(20, Math.min(200, +$('pct').value || 100)),
+    raster: $('raster').checked,
+  };
+}
+
+async function collectSources(out, o) {
   const all = [];
   let failed = 0;
   for (const it of items) {
     try {
       if (it.kind === 'pdf') {
-        if (!it._src) {
-          const buf = await it.file.arrayBuffer();
-          it._src = await PDFLib.PDFDocument.load(buf, { ignoreEncryption: true });
-          if (it._src.isEncrypted) {
-            it.bad = true;
-            it.info = (it.pageCount || '?') + ' 页 · 已加密，排版可能是空白';
+        if (o.raster) {
+          // 光栅化：页面尺寸取 pdf.js 视口（已应用页面 /Rotate），不嵌入页面对象
+          const doc = await pjsDoc(it);
+          it.pageCount = doc.numPages;
+          for (let i = 1; i <= it.pageCount; i++) {
+            const page = await doc.getPage(i);
+            const vp = page.getViewport({ scale: 1 });
+            all.push({ it, pageIdx: i, w: vp.width, h: vp.height });
           }
+          it.info = it.pageCount + ' 页';
+        } else {
+          if (!it._src) {
+            const buf = await it.file.arrayBuffer();
+            it._src = await PDFLib.PDFDocument.load(buf, { ignoreEncryption: true });
+            if (it._src.isEncrypted) {
+              it.bad = true;
+              it.info = (it.pageCount || '?') + ' 页 · 已加密，排版可能是空白';
+            }
+          }
+          const eps = await out.embedPdf(it._src, it._src.getPageIndices());
+          for (const ep of eps) all.push({ ep, w: ep.width, h: ep.height });
+          if (!it.pageCount) { it.pageCount = eps.length; it.info = eps.length + ' 页'; }
         }
-        const eps = await out.embedPdf(it._src, it._src.getPageIndices());
-        for (const ep of eps) all.push({ ep, w: ep.width, h: ep.height });
-        if (!it.pageCount) { it.pageCount = eps.length; it.info = eps.length + ' 页'; }
       } else {
         const u8 = new Uint8Array(it._buf);
         const img = it.kind2 === 'png' ? await out.embedPng(u8) : await out.embedJpg(u8);
@@ -791,59 +995,16 @@ async function buildPdf() {
     }
   }
   if (!all.length) throw new Error('没有可用的发票页面' + (failed ? '（' + failed + ' 个文件读取失败）' : ''));
+  return all;
+}
 
-  const [pw, ph] = PAPERS[$('paper').value] || PAPERS.A4P;
-  const MM = 72 / 25.4;
-  const m = +$('margin').value * MM;
-  const g = +$('gap').value * MM;
-  // 兜底：cols 若为 0，下面的 for 步长会变成 0 → 死循环
-  const cols = Math.max(1, +$('cols').value), rows = Math.max(1, +$('rows').value);
-  const cw = Math.max(1, (pw - 2 * m - (cols - 1) * g) / cols);
-  const ch = Math.max(1, (ph - 2 * m - (rows - 1) * g) / rows);
-  const per = cols * rows;
-  const wantBorder = $('border').checked;
-  const autorot = $('autorot').checked;
-
-  if (mode === 'edge') {
-    addEdgePages(out, all, { pw, ph, perRow: cols, wantBorder, autorot });
-  } else {
-    for (let i = 0; i < all.length; i += per) {
-      const page = out.addPage([pw, ph]);
-      page.drawRectangle({ x: 0, y: 0, width: pw, height: ph, color: PDFLib.rgb(1, 1, 1) });
-      for (let j = 0; j < per && i + j < all.length; j++) {
-        const p = all[i + j];
-        const col = j % cols, row = Math.floor(j / cols);
-        const cellX = m + col * (cw + g);
-        const cellY = ph - m - (row + 1) * ch - row * g;
-
-        const sFit = Math.min(cw / p.w, ch / p.h);
-        const sRot = Math.min(cw / p.h, ch / p.w);
-        const useRot = autorot && sRot > sFit;
-        const s = useRot ? sRot : sFit;
-        const w = p.w * s, h = p.h * s;
-        let x, y;
-        if (useRot) {
-          x = cellX + (cw + h) / 2;
-          y = cellY + (ch - w) / 2;
-        } else {
-          x = cellX + (cw - w) / 2;
-          y = cellY + (ch - h) / 2;
-        }
-        const drawOpts = { x, y, width: w, height: h };
-        if (useRot) drawOpts.rotate = PDFLib.degrees(90);
-        if (p.ep) page.drawPage(p.ep, drawOpts);
-        else page.drawImage(p.img, drawOpts);
-        if (wantBorder) {
-          page.drawRectangle({
-            x: cellX, y: cellY, width: cw, height: ch,
-            borderColor: DASH_COLOR(), borderWidth: 0.6,
-            borderDashArray: [4, 4], borderOpacity: 0.8,
-          });
-        }
-      }
-    }
-  }
-
+async function buildPdf() {
+  const out = await PDFLib.PDFDocument.create();
+  const o = readOpts();
+  const all = await collectSources(out, o);
+  const plan = planLayout(all, o);
+  lastOverflow = plan.overflow || 0;
+  await drawPlan(out, plan.pages, o);
   const bytes = await out.save();
   return { bytes, pageCount: out.getPageCount() };
 }
@@ -861,7 +1022,9 @@ $('gen').onclick = async () => {
       '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
     const layout = mode === 'edge'
       ? '贴边_每排' + (+$('cols').value) + '张'
-      : (+$('cols').value) + 'x' + (+$('rows').value);
+      : mode === 'scale'
+        ? '按比例' + (+$('pct').value) + 'pct'
+        : (+$('cols').value) + 'x' + (+$('rows').value);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = '发票打印排版_' + layout + '_' + ts + '.pdf';
@@ -978,7 +1141,7 @@ async function pvPaint(token) {
   $('pvHint').classList.toggle('show', tiny);
   if (tiny) {
     $('pvHint').innerHTML = '整页能看清整张纸的排布，但一张纸上排了多张发票时，正文只有几个像素，看不清是正常的。' +
-      '<b>点一下预览</b>（或选「适宽」）就能放大核对内容——打印出来的 PDF 不受影响，仍是原始清晰度。';
+      '<b>选「适宽」或调大百分比</b>就能放大核对内容，鼠标按住预览可以拖动平移——打印出来的 PDF 不受影响。';
   }
 
   for (let n = 1; n <= count; n++) {
@@ -1055,13 +1218,26 @@ document.querySelectorAll('#pvZoom .chip').forEach(ch => {
   ch.onclick = () => pvSetMode(ch.dataset.z);
 });
 
-/* 点一下发票 → 在「整页」和「适宽」之间切换，放大到能看清内容 */
-$('pvPages').addEventListener('click', e => {
-  const pageEl = e.target.closest ? e.target.closest('.pv-page') : null;
-  if (!pageEl || !pvState.doc || pvState.busy) return;
-  const idx = [...$('pvPages').querySelectorAll('.pv-page')].indexOf(pageEl) + 1;
-  pvSetMode((pvState.mode === 'page' || pvState.mode === 'custom') ? 'width' : 'page').then(() => pvGoPage(idx));
+/* 鼠标按住拖动 = 平移（手型光标）。缩放只走工具栏按钮 / 整页 / 适宽 / 百分比输入。
+   只接鼠标：触屏交给原生滚动，自己接管反而会和惯性滚动打架。 */
+let pvPan = null;
+const pvHost = $('pvPages');
+pvHost.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'mouse' || e.button !== 0 || !pvState.doc) return;
+  pvPan = { x: e.clientX, y: e.clientY, sl: pvHost.scrollLeft, st: pvHost.scrollTop };
+  pvHost.classList.add('panning');
+  try { pvHost.setPointerCapture(e.pointerId); } catch (err) { /* 老浏览器忽略 */ }
 });
+pvHost.addEventListener('pointermove', e => {
+  if (!pvPan) return;
+  pvHost.scrollLeft = pvPan.sl - (e.clientX - pvPan.x);
+  pvHost.scrollTop = pvPan.st - (e.clientY - pvPan.y);
+});
+['pointerup', 'pointercancel'].forEach(ev => pvHost.addEventListener(ev, () => {
+  if (!pvPan) return;
+  pvPan = null;
+  pvHost.classList.remove('panning');
+}));
 
 $('pvIn').onclick = () => pvApplyScale(pvState.scale * 1.25);
 $('pvOut').onclick = () => pvApplyScale(pvState.scale / 1.25);
@@ -1118,11 +1294,16 @@ if (window.ResizeObserver) {
   }).observe($('pvBody'));
 }
 
-['margin', 'gap', 'border', 'autorot', 'paper'].forEach(id => {
+['margin', 'gap', 'pct', 'border', 'autorot', 'paper'].forEach(id => {
   ['input', 'change'].forEach(ev => $(id).addEventListener(ev, schedulePreview));
 });
 $('cols').addEventListener('input', schedulePreview);
 $('rows').addEventListener('input', schedulePreview);
+/* 兼容打印开关：切换后要重排（矢量↔图片），同时收起/显示提醒 */
+$('raster').addEventListener('change', () => {
+  $('rasterWarn').hidden = $('raster').checked;
+  schedulePreview();
+});
 
 /* ---------------- 设置记忆：存在浏览器本地，不写进网页文件 ---------------- */
 const CFG_KEY = 'xianer.invoiceLayout.v1';
@@ -1141,14 +1322,18 @@ function sanitize(o) {
   const cols = int(o.cols, 1, 4), rows = int(o.rows, 1, 4);
   const margin = int(o.margin, 0, 30), gap = int(o.gap, 0, 20);
   if (cols === null || rows === null || margin === null || gap === null) return null;
-  if (o.mode !== 'fit' && o.mode !== 'edge') return null;
+  if (o.mode !== 'fit' && o.mode !== 'edge' && o.mode !== 'scale') return null;
   if (!PAPERS[o.paper]) return null;
+  // pct / raster 是后加的字段：旧存档没有就按默认，不影响其它设置
+  const pctRaw = int(o.pct, 20, 200);
+  const pct = pctRaw === null ? 100 : pctRaw;
   const z = o.zoom && o.zoom.z;
   const zoom = (z === 'page' || z === 'width' || z === 'full' || z === 'custom')
     ? { z, s: Math.min(PV_MAX_SCALE, Math.max(PV_MIN_SCALE, +o.zoom.s || 1)) }
     : { z: 'page', s: 1 };
   return { v: 1, mode: o.mode, cols, rows, paper: o.paper, margin, gap,
-    border: o.border !== false, autorot: o.autorot !== false, zoom };
+    border: o.border !== false, autorot: o.autorot !== false,
+    pct, raster: o.raster === true, zoom };
 }
 
 function cfgLoad() {
@@ -1167,6 +1352,7 @@ function cfgSaveNow() {
     v: 1, mode, cols: +$('cols').value, rows: +$('rows').value,
     paper: $('paper').value, margin: +$('margin').value, gap: +$('gap').value,
     border: $('border').checked, autorot: $('autorot').checked,
+    pct: +$('pct').value, raster: $('raster').checked,
     zoom: { z: pvState.mode, s: Math.round(pvState.scale * 100) / 100 },
   };
   try { window.localStorage.setItem(CFG_KEY, JSON.stringify(data)); }
@@ -1191,8 +1377,11 @@ function applyCfg(cfg) {
   $('paper').value = cfg.paper;
   $('margin').value = cfg.margin; $('marginNum').value = cfg.margin;
   $('gap').value = cfg.gap; $('gapNum').value = cfg.gap;
+  $('pct').value = cfg.pct; $('pctNum').value = cfg.pct;
   $('border').checked = cfg.border;
   $('autorot').checked = cfg.autorot;
+  $('raster').checked = !!cfg.raster;
+  $('rasterWarn').hidden = !!cfg.raster;
 }
 
 function applyCfgZoom(cfg) {
@@ -1214,8 +1403,11 @@ $('resetCfg').onclick = () => {
   $('paper').value = 'A4P';
   $('margin').value = 10; $('marginNum').value = 10;
   $('gap').value = 6; $('gapNum').value = 6;
+  $('pct').value = 100; $('pctNum').value = 100;
   $('border').checked = true;
   $('autorot').checked = true;
+  $('raster').checked = false;
+  $('rasterWarn').hidden = false;
   syncMode();
   updateStat();
   restoring = false;
